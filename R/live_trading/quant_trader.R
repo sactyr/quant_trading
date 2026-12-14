@@ -82,12 +82,20 @@ tryCatch({
   
   log_info("Step 1c: Initialising portfolio session...")
   
+  # /portfolio/accounts must be called before other /portfolio endpoints, but
+  # only the call matters, not the parsed result. A parsing error here should
+  # not abort the run; later steps fail loudly if the session is truly broken.
   tryCatch({
     ibkr_portfolio_accounts()
     log_info("Portfolio session initialised.")
   }, error = function(e) {
-    log_error("Portfolio session initialisation failed: {e$message}")
-    stop(e)
+    log_warn("Portfolio session initialisation returned an error: {e$message}. Continuing.")
+    # Record IBKR's raw reply so the cause can be diagnosed from the log
+    raw <- tryCatch(
+      paste(utils::capture.output(str(ibkrcp:::ibkr_get("/portfolio/accounts"))), collapse = "\n"),
+      error = function(e2) paste("raw fetch also failed:", e2$message)
+    )
+    log_warn("Raw /portfolio/accounts reply:\n{raw}")
   })
   
   # Step 2: Check if today is a trading day --------------------------------------
